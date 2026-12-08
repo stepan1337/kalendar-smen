@@ -16,6 +16,10 @@ struct AppSettingsView: View {
     @State private var sendHours = true
     @State private var sendTips = true
     @State private var sendPay = true
+    @State private var sendNotes = true
+
+    @State private var exportPeriod = ExportPeriod.currentMonth()
+    @State private var databaseScope: DatabaseScope = .all
 
     @State private var botToken = ""
     @State private var loadedToken = false
@@ -26,6 +30,13 @@ struct AppSettingsView: View {
     @AppStorage("reminderMessage") private var reminderMessage = ReminderManager.defaultMessage
     @State private var reminderTime = Date()
     @State private var notificationsDenied = false
+
+    private enum DatabaseScope: String, CaseIterable, Identifiable {
+        case all = "Весь календарь"
+        case period = "Выбранный период"
+
+        var id: String { rawValue }
+    }
 
     private enum SettingsAlert: Identifiable {
         case restore(AppData)
@@ -50,18 +61,19 @@ struct AppSettingsView: View {
 
     private var allBinding: Binding<Bool> {
         Binding(
-            get: { sendShifts && sendHours && sendTips && sendPay },
+            get: { sendShifts && sendHours && sendTips && sendPay && sendNotes },
             set: { value in
                 sendShifts = value
                 sendHours = value
                 sendTips = value
                 sendPay = value
+                sendNotes = value
             }
         )
     }
 
     private var anySelected: Bool {
-        sendShifts || sendHours || sendTips || sendPay
+        sendShifts || sendHours || sendTips || sendPay || sendNotes
     }
 
     private var tokenReady: Bool {
@@ -256,6 +268,15 @@ struct AppSettingsView: View {
 
                 HintText(text: "Создайте своего бота у @BotFather и вставьте сюда его токен. Данные будут отправляться через вашего бота, а не через наш. Токен хранится в Keychain.")
 
+                Text("Период экспорта")
+                    .font(.caption)
+                    .foregroundStyle(Color.appHint)
+                    .padding(.top, 4)
+
+                ExportPeriodPicker(period: $exportPeriod)
+                    .padding(16)
+                    .card()
+
                 VStack(spacing: 0) {
                     toggleRow("Смены", isOn: $sendShifts)
                     Divider().padding(.leading, 16)
@@ -265,18 +286,22 @@ struct AppSettingsView: View {
                     Divider().padding(.leading, 16)
                     toggleRow("Ставка и оплата", isOn: $sendPay)
                     Divider().padding(.leading, 16)
+                    toggleRow("Заметки", isOn: $sendNotes)
+                    Divider().padding(.leading, 16)
                     toggleRow("Всё вместе", isOn: allBinding)
                 }
                 .card()
 
                 Button {
-                    let options = TelegramExportOptions(
+                    let periodData = store.periodData(for: exportPeriod)
+                    let options = ExportOptions(
                         shifts: sendShifts,
                         hours: sendHours,
                         tips: sendTips,
-                        pay: sendPay
+                        pay: sendPay,
+                        notes: sendNotes
                     )
-                    let report = TelegramReport.build(data: store.data, options: options)
+                    let report = TelegramReport.build(periodData: periodData, options: options)
                     telegram.send(report: report, token: botToken)
                 } label: {
                     HStack(spacing: 8) {
@@ -296,9 +321,23 @@ struct AppSettingsView: View {
                 .disabled(!anySelected || !tokenReady || telegram.isBusy)
                 .padding(.top, 4)
 
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Что выгружать в .db")
+                        .font(.caption)
+                        .foregroundStyle(Color.appHint)
+                    Picker("Что выгружать в .db", selection: $databaseScope) {
+                        ForEach(DatabaseScope.allCases) { scope in
+                            Text(scope.rawValue).tag(scope)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .padding(.top, 6)
+
                 Button {
                     do {
-                        let url = try BackupManager.export(store.data)
+                        let data = databaseScope == .all ? store.data : store.exportData(for: exportPeriod)
+                        let url = try BackupManager.export(data)
                         telegram.sendDatabase(url: url, token: botToken)
                     } catch {
                         alert = .error(error.localizedDescription)
@@ -323,6 +362,13 @@ struct AppSettingsView: View {
                 .disabled(!tokenReady || telegram.isBusy)
                 .padding(.top, 2)
 
+                if databaseScope == .period {
+                    Text("При восстановлении такого файла календарь заменится только выбранным периодом.")
+                        .font(.caption)
+                        .foregroundStyle(Color.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
                 if !telegram.status.isEmpty {
                     Text(telegram.status)
                         .font(.footnote)
@@ -330,7 +376,7 @@ struct AppSettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Кнопка «Выгрузить календарь Telegram» отправляет .db со всеми сменами, типами, заметками и настройками, независимо от галочек. Если Telegram не открывается, проверьте VPN.")
+                HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Статистика отправляется за выбранный период, .db — весь календарь или выбранный период. Заметки включаются, если включена галочка «Заметки». Если Telegram не открывается, проверьте VPN.")
 
                 SectionTitle(text: "Опасная зона")
                     .padding(.top, 8)

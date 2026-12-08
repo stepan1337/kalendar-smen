@@ -1,12 +1,15 @@
 import Foundation
 
-struct TelegramExportOptions {
+struct ExportOptions {
     var shifts: Bool
     var hours: Bool
     var tips: Bool
     var pay: Bool
+    var notes: Bool
 
-    var anySelected: Bool { shifts || hours || tips || pay }
+    var anySelected: Bool {
+        shifts || hours || tips || pay || notes
+    }
 }
 
 enum TelegramReport {
@@ -16,125 +19,106 @@ enum TelegramReport {
         var width: Int
     }
 
-    private static let inputFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
+    static func build(periodData: PeriodData, options: ExportOptions) -> String {
+        let period = periodData.period
+        let currency = periodData.settings.currency
 
-    private static let outputFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ru_RU")
-        formatter.dateFormat = "dd.MM.yyyy"
-        return formatter
-    }()
-
-    private static let shortFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ru_RU")
-        formatter.dateFormat = "dd.MM"
-        return formatter
-    }()
-
-    static func build(data: AppData, options: TelegramExportOptions) -> String {
-        let types = Dictionary(uniqueKeysWithValues: data.types.map { ($0.id, $0) })
-        let shifts = data.shifts.sorted { $0.day < $1.day }
-        let currency = data.settings.currency
-
-        guard !shifts.isEmpty else {
-            return "📊 <b>Смены</b>\n\nПока нет данных для выгрузки."
+        let rowsToShow = periodData.rows.filter { row in
+            guard let type = row.type else { return false }
+            let isWork = type.kind == .work
+            return options.shifts
+                || (isWork && (options.hours || options.pay || (options.tips && row.shift.tips > 0)))
         }
 
-        var blocks: [String] = []
-        let first = prettyDay(shifts.first?.day ?? "")
-        let last = prettyDay(shifts.last?.day ?? "")
-        blocks.append("📊 <b>Данные «Смены»</b>\n<i>\(escape(first)) — \(escape(last))</i>")
+        let notes = options.notes
+            ? periodData.notes.sorted { $0.key < $1.key }
+            : []
 
-        var workShifts = 0
-        var totalHours = 0.0
-        var totalPay = 0.0
-        var totalTips = 0.0
+        guard !rowsToShow.isEmpty || !notes.isEmpty else {
+            return "📊 <b>Смены</b>\n<i>\(escape(period.title))</i>\n\nЗа выбранный период данных нет."
+        }
 
-        let grouped = Dictionary(grouping: shifts) { String($0.day.prefix(7)) }
-        for key in grouped.keys.sorted() {
-            let monthShifts = (grouped[key] ?? []).sorted { $0.day < $1.day }
+        var blocks: [String] = [
+            "📊 <b>Данные «Смены»</b>\n<i>\(escape(period.title))</i>"
+        ]
 
-            var columns: [Column] = [Column(title: "Дата", right: false, width: 0)]
-            if options.shifts { columns.append(Column(title: "Тип", right: false, width: 0)) }
-            if options.hours { columns.append(Column(title: "Часы", right: true, width: 0)) }
-            if options.pay { columns.append(Column(title: "Оплата", right: true, width: 0)) }
-            if options.tips { columns.append(Column(title: "Чаевые", right: true, width: 0)) }
+        if !rowsToShow.isEmpty {
+            let grouped = Dictionary(grouping: rowsToShow) { String($0.shift.day.prefix(7)) }
 
-            var rows: [[String]] = []
+            for key in grouped.keys.sorted() {
+                let monthRows = (grouped[key] ?? []).sorted { $0.shift.day < $1.shift.day }
 
-            for shift in monthShifts {
-                guard let type = types[shift.typeID] else { continue }
-                let isWork = type.kind == .work
-                let pay = isWork
-                    ? (data.settings.payMode == .day ? data.settings.dayRate : shift.hours * data.settings.rate)
-                    : 0
+                var columns: [Column] = [Column(title: "Дата", right: false, width: 0)]
+                if options.shifts { columns.append(Column(title: "Тип", right: false, width: 0)) }
+                if options.hours { columns.append(Column(title: "Часы", right: true, width: 0)) }
+                if options.pay { columns.append(Column(title: "Оплата", right: true, width: 0)) }
+                if options.tips { columns.append(Column(title: "Чаевые", right: true, width: 0)) }
 
-                if isWork {
-                    workShifts += 1
-                    totalHours += shift.hours
-                    totalPay += pay
-                    totalTips += shift.tips
+                var rows: [[String]] = []
+
+                for row in monthRows {
+                    let isWork = row.type?.kind == .work
+                    var values: [String] = [Format.shortDay(row.shift.day)]
+                    if options.shifts { values.append(shorten(row.type?.name ?? "", to: 14)) }
+                    if options.hours { values.append(isWork ? Format.hours(row.shift.hours) : "") }
+                    if options.pay { values.append(isWork ? tableMoney(row.pay, currency) : "") }
+                    if options.tips {
+                        values.append(isWork && row.shift.tips > 0 ? tableMoney(row.shift.tips, currency) : "")
+                    }
+                    rows.append(values)
                 }
 
-                let include = options.shifts || (isWork && (options.hours || options.pay || (options.tips && shift.tips > 0)))
-                guard include else { continue }
+                for index in columns.indices {
+                    let contentWidth = rows.map { $0[index].count }.max() ?? 0
+                    columns[index].width = max(columns[index].title.count, contentWidth)
+                }
 
-                var row: [String] = [shortDay(shift.day)]
-                if options.shifts { row.append(shorten(type.name, to: 14)) }
-                if options.hours { row.append(isWork ? Format.hours(shift.hours) : "") }
-                if options.pay { row.append(isWork ? tableMoney(pay, currency) : "") }
-                if options.tips { row.append(isWork && shift.tips > 0 ? tableMoney(shift.tips, currency) : "") }
-                rows.append(row)
-            }
-
-            guard !rows.isEmpty else { continue }
-
-            for index in columns.indices {
-                let contentWidth = rows.map { $0[index].count }.max() ?? 0
-                columns[index].width = max(columns[index].title.count, contentWidth)
-            }
-
-            let header = columns
-                .map { pad($0.title, $0.width, right: $0.right) }
-                .joined(separator: "  ")
-                .trimmingCharacters(in: .whitespaces)
-            let separator = columns
-                .map { String(repeating: "─", count: $0.width) }
-                .joined(separator: "  ")
-
-            let body = rows.map { row in
-                columns.enumerated()
-                    .map { index, column in pad(row[index], column.width, right: column.right) }
+                let header = columns
+                    .map { pad($0.title, $0.width, right: $0.right) }
                     .joined(separator: "  ")
                     .trimmingCharacters(in: .whitespaces)
+
+                let separator = columns
+                    .map { String(repeating: "─", count: $0.width) }
+                    .joined(separator: "  ")
+
+                let body = rows.map { values in
+                    columns.enumerated()
+                        .map { index, column in pad(values[index], column.width, right: column.right) }
+                        .joined(separator: "  ")
+                        .trimmingCharacters(in: .whitespaces)
+                }
+
+                let table = ([header, separator] + body).joined(separator: "\n")
+                blocks.append("<b>\(Format.monthTitle(forKey: key))</b>\n<pre>\(escape(table))</pre>")
             }
-
-            let table = ([header, separator] + body).joined(separator: "\n")
-            blocks.append("<b>\(monthTitle(key))</b>\n<pre>\(escape(table))</pre>")
         }
 
-        var totals: [(String, String)] = [("Смены", String(workShifts))]
-        if options.hours { totals.append(("Часы", Format.hours(Format.round2(totalHours)) + " ч")) }
-        if options.pay { totals.append(("Оплата", tableMoney(Format.round2(totalPay), currency))) }
-        if options.tips { totals.append(("Чаевые", tableMoney(Format.round2(totalTips), currency))) }
+        if !notes.isEmpty {
+            var lines = ["<b>Заметки</b>"]
+            for (day, note) in notes {
+                let text = escape(note.replacingOccurrences(of: "\n", with: " "))
+                lines.append("<b>\(Format.shortDay(day))</b> — \(text)")
+            }
+            blocks.append(lines.joined(separator: "\n"))
+        }
+
+        let stats = periodData.stats
+        var totals: [String] = ["Рабочих смен: \(stats.shifts)"]
+        if options.hours {
+            totals.append("Отработано часов: \(Format.hours(stats.hours))")
+        }
+        if options.pay {
+            totals.append("Оплата: \(tableMoney(stats.pay, currency))")
+        }
+        if options.tips {
+            totals.append("Чаевые: \(tableMoney(stats.tips, currency))")
+        }
         if options.pay || options.tips {
-            totals.append(("Всего", tableMoney(Format.round2(totalPay + totalTips), currency)))
+            totals.append("Всего: \(tableMoney(stats.total, currency))")
         }
+        blocks.append("<b>Итого</b>\n<pre>\(escape(totals.joined(separator: "\n")))</pre>")
 
-        let labelWidth = totals.map { $0.0.count }.max() ?? 0
-        let valueWidth = totals.map { $0.1.count }.max() ?? 0
-        let totalsTable = totals
-            .map { pad($0.0, labelWidth, right: false) + "  " + pad($0.1, valueWidth, right: true) }
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespaces)
-
-        blocks.append("<b>Итого</b>\n<pre>\(escape(totalsTable))</pre>")
         return blocks.joined(separator: "\n\n")
     }
 
@@ -154,28 +138,6 @@ enum TelegramReport {
     private static func tableMoney(_ value: Double, _ currency: String) -> String {
         Format.money(value, currency)
             .replacingOccurrences(of: "\u{00A0}", with: " ")
-    }
-
-    private static func shortDay(_ day: String) -> String {
-        guard let date = inputFormatter.date(from: day) else { return day }
-        return shortFormatter.string(from: date)
-    }
-
-    private static func prettyDay(_ day: String) -> String {
-        guard let date = inputFormatter.date(from: day) else { return day }
-        return outputFormatter.string(from: date)
-    }
-
-    private static func monthTitle(_ key: String) -> String {
-        let parts = key.split(separator: "-")
-        guard parts.count == 2, let year = Int(parts[0]), let month = Int(parts[1]) else { return key }
-        let calendar = Calendar(identifier: .gregorian)
-        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: 1)) else { return key }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ru_RU")
-        formatter.dateFormat = "LLLL yyyy"
-        let text = formatter.string(from: date)
-        return String(text.prefix(1)).uppercased() + String(text.dropFirst())
     }
 
     private static func escape(_ text: String) -> String {

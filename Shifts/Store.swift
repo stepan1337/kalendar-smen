@@ -131,10 +131,57 @@ final class Store: ObservableObject {
     }
 
     func stats(monthPrefix: String? = nil) -> Stats {
+        if let monthPrefix {
+            return stats(for: data.shifts.filter { $0.day.hasPrefix(monthPrefix) })
+        }
+        return stats(for: data.shifts)
+    }
+
+    func stats(in period: ExportPeriod) -> Stats {
+        stats(for: data.shifts.filter { period.contains($0.day) })
+    }
+
+    func periodData(for period: ExportPeriod) -> PeriodData {
+        let shifts = data.shifts
+            .filter { period.contains($0.day) }
+            .sorted { $0.day < $1.day }
+        let typeMap = Dictionary(uniqueKeysWithValues: data.types.map { ($0.id, $0) })
+        let rows = shifts.compactMap { shift -> ExportRow? in
+            guard let type = typeMap[shift.typeID] else { return nil }
+            return ExportRow(shift: shift, type: type, pay: shiftPay(shift))
+        }
+        let notes = (data.notes ?? [:]).filter {
+            period.contains($0.key) && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        return PeriodData(
+            period: period,
+            rows: rows,
+            stats: stats(for: shifts),
+            types: typeMap,
+            notes: notes,
+            settings: data.settings
+        )
+    }
+
+    func exportData(for period: ExportPeriod) -> AppData {
+        let shifts = data.shifts.filter { period.contains($0.day) }
+        let notes = (data.notes ?? [:]).filter { period.contains($0.key) }
+        let nextShiftID = (shifts.map(\.id).max() ?? 0) + 1
+        let nextTypeID = max(data.nextTypeID, (data.types.map(\.id).max() ?? 0) + 1)
+        return AppData(
+            types: data.types,
+            shifts: shifts,
+            settings: data.settings,
+            nextTypeID: nextTypeID,
+            nextShiftID: nextShiftID,
+            notes: notes
+        )
+    }
+
+    private func stats(for shifts: [Shift]) -> Stats {
         var result = Stats()
-        for shift in data.shifts {
+        for shift in shifts {
             guard let type = type(for: shift.typeID) else { continue }
-            if let monthPrefix, !shift.day.hasPrefix(monthPrefix) { continue }
             if type.kind == .work {
                 result.shifts += 1
                 result.hours += shift.hours

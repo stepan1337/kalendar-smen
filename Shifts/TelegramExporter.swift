@@ -202,17 +202,41 @@ final class TelegramExporter: ObservableObject {
         var result: [String] = []
         var current = ""
 
-        for block in blocks {
-            let candidate = current.isEmpty ? block : current + "\n\n" + block
-            if candidate.count > limit, !current.isEmpty {
+        func flush() {
+            if !current.isEmpty {
                 result.append(current)
-                current = block
-            } else {
-                current = candidate
+                current = ""
             }
         }
 
-        if !current.isEmpty { result.append(current) }
+        for block in blocks {
+            if block.count <= limit {
+                let candidate = current.isEmpty ? block : current + "\n\n" + block
+                if candidate.count > limit {
+                    flush()
+                    current = block
+                } else {
+                    current = candidate
+                }
+                continue
+            }
+
+            flush()
+            var rest = block
+            while rest.count > limit {
+                let prefix = String(rest.prefix(limit))
+                if let newline = prefix.lastIndex(of: "\n") {
+                    result.append(String(rest[..<newline]))
+                    rest = String(rest[rest.index(after: newline)...])
+                } else {
+                    result.append(prefix)
+                    rest = String(rest.dropFirst(limit))
+                }
+            }
+            current = rest
+        }
+
+        flush()
         return result
     }
 }

@@ -60,6 +60,20 @@ enum Format {
         return formatter
     }()
 
+    private static let shortDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "dd.MM"
+        return formatter
+    }()
+
+    private static let numericDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "dd.MM.yyyy"
+        return formatter
+    }()
+
     static func dayString(_ date: Date) -> String {
         dayKeyFormatter.string(from: date)
     }
@@ -76,9 +90,38 @@ enum Format {
         monthFormatter.string(from: date)
     }
 
+    static func capitalizedMonthTitle(_ date: Date) -> String {
+        let text = monthTitle(date)
+        return String(text.prefix(1)).uppercased() + String(text.dropFirst())
+    }
+
+    static func monthTitle(forKey key: String) -> String {
+        let parts = key.split(separator: "-")
+        guard parts.count == 2, let year = Int(parts[0]), let month = Int(parts[1]),
+              let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: 1)) else {
+            return key
+        }
+        return capitalizedMonthTitle(date)
+    }
+
     static func dayTitle(_ day: String) -> String {
         guard let date = date(fromDay: day) else { return day }
         return dayFormatter.string(from: date)
+    }
+
+    static func capitalizedDayTitle(_ day: String) -> String {
+        let text = dayTitle(day)
+        return String(text.prefix(1)).uppercased() + String(text.dropFirst())
+    }
+
+    static func shortDay(_ day: String) -> String {
+        guard let date = date(fromDay: day) else { return day }
+        return shortDayFormatter.string(from: date)
+    }
+
+    static func numericDay(_ day: String) -> String {
+        guard let date = date(fromDay: day) else { return day }
+        return numericDayFormatter.string(from: date)
     }
 
     static func monthKey(_ date: Date) -> String {
