@@ -26,6 +26,8 @@ struct ScheduleView: View {
     @State private var showLeaveDialog = false
     @State private var showDeleteDialog = false
     @State private var keyboardVisible = false
+    @State private var noteHeight: CGFloat = 86
+    @State private var noteFocused = false
 
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -60,7 +62,7 @@ struct ScheduleView: View {
                     saveBar
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(noteFocused ? .never : .interactively)
             .onAppear {
                 loadDraft()
             }
@@ -74,6 +76,14 @@ struct ScheduleView: View {
                 loadDraft()
                 withAnimation(.easeInOut(duration: 0.25)) {
                     proxy.scrollTo("dayCard", anchor: .top)
+                }
+            }
+            .onChange(of: noteFocused) { _, focused in
+                guard focused else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        proxy.scrollTo("noteEditor", anchor: .center)
+                    }
                 }
             }
             .onChange(of: store.resetVersion) { _, _ in
@@ -317,8 +327,13 @@ struct ScheduleView: View {
                             .padding(.top, 6)
                     }
 #if os(iOS)
-                    NoteEditor(text: $draft.note)
-                        .frame(height: 86)
+                    NoteEditor(
+                        text: $draft.note,
+                        height: $noteHeight,
+                        onFocusChanged: { noteFocused = $0 }
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: noteHeight)
 #else
                     TextEditor(text: $draft.note)
                         .font(.subheadline)
@@ -329,7 +344,9 @@ struct ScheduleView: View {
                 }
                 .padding(8)
                 .background(Color.appField, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .id("noteEditor")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
