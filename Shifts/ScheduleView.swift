@@ -3,12 +3,6 @@ import SwiftUI
 import UIKit
 #endif
 
-private struct DaySlot: Identifiable {
-    let id: Int
-    let day: String?
-    let number: Int?
-}
-
 private struct DayDraft: Equatable {
     var typeID: Int?
     var hours: String
@@ -39,9 +33,7 @@ struct ScheduleView: View {
     private let weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
 
     static func startOfMonth(_ date: Date) -> Date {
-        let calendar = Calendar(identifier: .gregorian)
-        let parts = calendar.dateComponents([.year, .month], from: date)
-        return calendar.date(from: parts) ?? date
+        CalendarMonth.startOfMonth(date)
     }
 
     var body: some View {
@@ -96,20 +88,8 @@ struct ScheduleView: View {
 
     // MARK: - Calendar
 
-    private var slots: [DaySlot] {
-        guard let first = calendar.date(from: calendar.dateComponents([.year, .month], from: month)),
-              let range = calendar.range(of: .day, in: .month, for: first) else { return [] }
-        let weekday = calendar.component(.weekday, from: first)
-        let offset = (weekday - calendar.firstWeekday + 7) % 7
-        var result: [DaySlot] = []
-        for index in 0..<offset {
-            result.append(DaySlot(id: index, day: nil, number: nil))
-        }
-        for number in range {
-            guard let date = calendar.date(byAdding: .day, value: number - 1, to: first) else { continue }
-            result.append(DaySlot(id: offset + number - 1, day: Store.dayString(date), number: number))
-        }
-        return result
+    private var slots: [CalendarDay] {
+        CalendarMonth.slots(for: month)
     }
 
     private var calendarCard: some View {
@@ -176,7 +156,7 @@ struct ScheduleView: View {
     }
 
     @ViewBuilder
-    private func dayCell(_ slot: DaySlot) -> some View {
+    private func dayCell(_ slot: CalendarDay) -> some View {
         if let day = slot.day, let number = slot.number {
             let shift = store.shift(on: day)
             let type = store.type(for: shift?.typeID)

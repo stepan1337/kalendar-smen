@@ -6,6 +6,10 @@ struct ExportOptions {
     var tips: Bool
     var pay: Bool
     var notes: Bool
+    var offs: Bool = true
+    var calendar: Bool = true
+    var chart: Bool = true
+    var types: Bool = true
 
     var anySelected: Bool {
         shifts || hours || tips || pay || notes

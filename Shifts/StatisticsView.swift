@@ -11,8 +11,7 @@ struct StatisticsView: View {
     }
 
     static func startOfMonth(_ date: Date) -> Date {
-        let calendar = Calendar(identifier: .gregorian)
-        return calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? date
+        CalendarMonth.startOfMonth(date)
     }
 
     private var total: Store.Stats { store.stats() }
