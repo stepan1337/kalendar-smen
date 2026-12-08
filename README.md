@@ -2,6 +2,11 @@
 
 Нативное iOS-приложение для календаря смен: отмечайте рабочие дни, выходные и события, считайте заработок и чаевые, фиксируйте фактические выплаты и выгружайте статистику в Telegram или красивым PNG.
 
+## Скачать
+
+- **[Календарь смен 2.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v2.0.0)** — актуальная версия, unsigned IPA.
+- [Календарь смен 1.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v1.0.0) — первая версия.
+
 <p align="center">
   <img src="docs/screenshots/calendar.png" width="260" alt="Календарь смен">
   <img src="docs/screenshots/statistics.png" width="260" alt="Статистика">
