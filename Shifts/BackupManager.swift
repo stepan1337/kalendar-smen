@@ -32,7 +32,7 @@ enum BackupManager {
 
         try exec(db, "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);")
         try exec(db, "CREATE TABLE types (id INTEGER PRIMARY KEY, name TEXT, kind TEXT, colorHex TEXT);")
-        try exec(db, "CREATE TABLE shifts (id INTEGER PRIMARY KEY, day TEXT, typeID INTEGER, hours REAL, tips REAL, updatedAt INTEGER, paid REAL);")
+        try exec(db, "CREATE TABLE shifts (id INTEGER PRIMARY KEY, day TEXT, typeID INTEGER, hours REAL, tips REAL, updatedAt INTEGER);")
         try exec(db, "CREATE TABLE notes (day TEXT PRIMARY KEY, note TEXT);")
         try exec(db, "CREATE TABLE settings (rate REAL, dayRate REAL, payMode TEXT, currency TEXT, theme TEXT);")
 
@@ -47,7 +47,7 @@ enum BackupManager {
             try step(db, stmt)
         }
 
-        let shiftSQL = "INSERT INTO shifts (id, day, typeID, hours, tips, updatedAt, paid) VALUES (?, ?, ?, ?, ?, ?, ?);"
+        let shiftSQL = "INSERT INTO shifts (id, day, typeID, hours, tips, updatedAt) VALUES (?, ?, ?, ?, ?, ?);"
         for shift in data.shifts {
             let stmt = try prepare(db, shiftSQL)
             defer { sqlite3_finalize(stmt) }
@@ -57,11 +57,6 @@ enum BackupManager {
             sqlite3_bind_double(stmt, 4, shift.hours)
             sqlite3_bind_double(stmt, 5, shift.tips)
             sqlite3_bind_int64(stmt, 6, Int64(shift.updatedAt))
-            if let paid = shift.paid {
-                sqlite3_bind_double(stmt, 7, paid)
-            } else {
-                sqlite3_bind_null(stmt, 7)
-            }
             try step(db, stmt)
         }
 
@@ -87,7 +82,7 @@ enum BackupManager {
 
         let metaSQL = "INSERT INTO meta (key, value) VALUES (?, ?);"
         for (key, value) in [
-            ("version", "2"),
+            ("version", "1"),
             ("nextTypeID", String(data.nextTypeID)),
             ("nextShiftID", String(data.nextShiftID))
         ] {
@@ -121,24 +116,16 @@ enum BackupManager {
         }
 
         var shifts: [Shift] = []
-        let hasPaid = hasColumn(db, table: "shifts", column: "paid")
-        let shiftColumns = hasPaid
-            ? "id, day, typeID, hours, tips, updatedAt, paid"
-            : "id, day, typeID, hours, tips, updatedAt, NULL"
-        let shiftStmt = try prepare(db, "SELECT \(shiftColumns) FROM shifts ORDER BY id;")
+        let shiftStmt = try prepare(db, "SELECT id, day, typeID, hours, tips, updatedAt FROM shifts ORDER BY id;")
         defer { sqlite3_finalize(shiftStmt) }
         while sqlite3_step(shiftStmt) == SQLITE_ROW {
-            let paid: Double? = hasPaid && sqlite3_column_type(shiftStmt, 6) != SQLITE_NULL
-                ? sqlite3_column_double(shiftStmt, 6)
-                : nil
             shifts.append(Shift(
                 id: Int(sqlite3_column_int64(shiftStmt, 0)),
                 day: text(shiftStmt, 1) ?? "",
                 typeID: Int(sqlite3_column_int64(shiftStmt, 2)),
                 hours: sqlite3_column_double(shiftStmt, 3),
                 tips: sqlite3_column_double(shiftStmt, 4),
-                updatedAt: Int(sqlite3_column_int64(shiftStmt, 5)),
-                paid: paid
+                updatedAt: Int(sqlite3_column_int64(shiftStmt, 5))
             ))
         }
 
@@ -181,18 +168,6 @@ enum BackupManager {
             nextShiftID: nextShiftID,
             notes: notes
         )
-    }
-
-    private static func hasColumn(_ db: OpaquePointer, table: String, column: String) -> Bool {
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA table_info(\(table));", -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            return false
-        }
-        defer { sqlite3_finalize(stmt) }
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if text(stmt, 1) == column { return true }
-        }
-        return false
     }
 
     private static func exec(_ db: OpaquePointer, _ sql: String) throws {

@@ -10,8 +10,6 @@ struct ExportOptions: Codable, Equatable {
     var calendar: Bool
     var chart: Bool
     var types: Bool
-    var planned: Bool
-    var paid: Bool
 
     init(
         shifts: Bool = true,
@@ -22,9 +20,7 @@ struct ExportOptions: Codable, Equatable {
         offs: Bool = true,
         calendar: Bool = true,
         chart: Bool = true,
-        types: Bool = true,
-        planned: Bool = true,
-        paid: Bool = true
+        types: Bool = true
     ) {
         self.shifts = shifts
         self.hours = hours
@@ -35,12 +31,10 @@ struct ExportOptions: Codable, Equatable {
         self.calendar = calendar
         self.chart = chart
         self.types = types
-        self.planned = planned
-        self.paid = paid
     }
 
     private enum CodingKeys: String, CodingKey {
-        case shifts, hours, tips, pay, notes, offs, calendar, chart, types, planned, paid
+        case shifts, hours, tips, pay, notes, offs, calendar, chart, types
     }
 
     init(from decoder: Decoder) throws {
@@ -54,12 +48,10 @@ struct ExportOptions: Codable, Equatable {
         calendar = try container.decodeIfPresent(Bool.self, forKey: .calendar) ?? true
         chart = try container.decodeIfPresent(Bool.self, forKey: .chart) ?? true
         types = try container.decodeIfPresent(Bool.self, forKey: .types) ?? true
-        planned = try container.decodeIfPresent(Bool.self, forKey: .planned) ?? true
-        paid = try container.decodeIfPresent(Bool.self, forKey: .paid) ?? true
     }
 
     var anySelected: Bool {
-        shifts || offs || hours || tips || pay || notes || calendar || chart || types || planned || paid
+        shifts || offs || hours || tips || pay || notes || calendar || chart || types
     }
 }
 
@@ -80,7 +72,6 @@ enum TelegramReport {
             if options.calendar { return true }
             return options.shifts
                 || (isWork && (options.hours || options.pay || (options.tips && row.shift.tips > 0)))
-                || (options.paid && row.paid != nil)
         }
 
         let notes = options.notes
@@ -106,7 +97,6 @@ enum TelegramReport {
                 if options.hours { columns.append(Column(title: "Часы", right: true, width: 0)) }
                 if options.pay { columns.append(Column(title: "Оплата", right: true, width: 0)) }
                 if options.tips { columns.append(Column(title: "Чаевые", right: true, width: 0)) }
-                if options.paid { columns.append(Column(title: "Выплата", right: true, width: 0)) }
 
                 var rows: [[String]] = []
 
@@ -118,9 +108,6 @@ enum TelegramReport {
                     if options.pay { values.append(isWork ? tableMoney(row.pay, currency) : "") }
                     if options.tips {
                         values.append(isWork && row.shift.tips > 0 ? tableMoney(row.shift.tips, currency) : "")
-                    }
-                    if options.paid {
-                        values.append(isWork ? row.paid.map { tableMoney($0, currency) } ?? "" : "")
                     }
                     rows.append(values)
                 }
@@ -180,19 +167,13 @@ enum TelegramReport {
             totals.append("Отработано часов: \(Format.hours(stats.hours))")
         }
         if options.pay {
-            totals.append("Расчётный заработок: \(tableMoney(stats.pay, currency))")
+            totals.append("Оплата: \(tableMoney(stats.pay, currency))")
         }
         if options.tips {
             totals.append("Чаевые: \(tableMoney(stats.tips, currency))")
         }
-        if options.planned {
-            totals.append("Планируемый заработок: \(tableMoney(stats.planned, currency))")
-        }
-        if options.paid {
-            totals.append("Фактические выплаты: \(stats.paidCount > 0 ? tableMoney(stats.paid, currency) : "не отмечены")")
-        }
-        if options.planned && options.paid && stats.paidCount > 0 {
-            totals.append("Осталось получить: \(tableMoney(max(0, stats.planned - stats.paid), currency))")
+        if options.pay || options.tips {
+            totals.append("Всего: \(tableMoney(stats.total, currency))")
         }
         if !totals.isEmpty {
             blocks.append("<b>Итого</b>\n<pre>\(escape(totals.joined(separator: "\n")))</pre>")
@@ -224,20 +205,11 @@ enum TelegramReport {
     }
 
     private static func chartPoints(_ data: PeriodData, options: ExportOptions) -> [TextChartPoint] {
-        guard options.pay || options.tips || options.planned || options.paid else { return [] }
+        guard options.pay || options.tips else { return [] }
 
         func value(for row: ExportRow) -> Double {
             guard row.type?.kind == .work else { return 0 }
-            if options.pay || options.tips {
-                return (options.pay ? row.pay : 0) + (options.tips ? row.shift.tips : 0)
-            }
-            if options.planned {
-                return row.pay + row.shift.tips
-            }
-            if options.paid {
-                return row.paid ?? 0
-            }
-            return 0
+            return (options.pay ? row.pay : 0) + (options.tips ? row.shift.tips : 0)
         }
 
         let workRows = data.rows.filter { $0.type?.kind == .work }

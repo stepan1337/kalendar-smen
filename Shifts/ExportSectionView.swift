@@ -18,7 +18,7 @@ struct ExportSectionView: View {
             get: {
                 let o = exportSettings.telegramOptions
                 return o.shifts && o.offs && o.hours && o.tips && o.pay &&
-                    o.notes && o.calendar && o.chart && o.types && o.planned && o.paid
+                    o.notes && o.calendar && o.chart && o.types
             },
             set: { value in
                 exportSettings.telegramOptions = ExportOptions(
@@ -30,9 +30,7 @@ struct ExportSectionView: View {
                     offs: value,
                     calendar: value,
                     chart: value,
-                    types: value,
-                    planned: value,
-                    paid: value
+                    types: value
                 )
             }
         )
@@ -51,7 +49,7 @@ struct ExportSectionView: View {
             get: {
                 let o = exportSettings.pngOptions
                 return o.shifts && o.offs && o.hours && o.tips && o.pay &&
-                    o.notes && o.calendar && o.chart && o.types && o.planned && o.paid
+                    o.notes && o.calendar && o.chart && o.types
             },
             set: { value in
                 exportSettings.pngOptions = ExportOptions(
@@ -63,9 +61,7 @@ struct ExportSectionView: View {
                     offs: value,
                     calendar: value,
                     chart: value,
-                    types: value,
-                    planned: value,
-                    paid: value
+                    types: value
                 )
             }
         )
@@ -139,13 +135,9 @@ struct ExportSectionView: View {
                 Divider().padding(.leading, 16)
                 toggleRow("Часы", isOn: $exportSettings.telegramOptions.hours)
                 Divider().padding(.leading, 16)
-                toggleRow("Расчётный заработок", isOn: $exportSettings.telegramOptions.pay)
+                toggleRow("Оплата", isOn: $exportSettings.telegramOptions.pay)
                 Divider().padding(.leading, 16)
                 toggleRow("Чаевые", isOn: $exportSettings.telegramOptions.tips)
-                Divider().padding(.leading, 16)
-                toggleRow("Планируемый заработок", isOn: $exportSettings.telegramOptions.planned)
-                Divider().padding(.leading, 16)
-                toggleRow("Фактические выплаты", isOn: $exportSettings.telegramOptions.paid)
                 Divider().padding(.leading, 16)
                 toggleRow("Заметки", isOn: $exportSettings.telegramOptions.notes)
                 Divider().padding(.leading, 16)
@@ -191,7 +183,7 @@ struct ExportSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Галочки выбирают, что попадёт в сообщение: таблица, расчётный и планируемый заработок, фактические выплаты, чаевые, график, расшифровка цветов и заметки. Если Telegram не открывается, проверьте VPN.")
+            HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Галочки выбирают, что попадёт в сообщение: таблица, оплата, чаевые, график, расшифровка цветов и заметки. Если Telegram не открывается, проверьте VPN.")
 
             SectionTitle(text: "PNG")
                 .padding(.top, 8)
@@ -203,13 +195,9 @@ struct ExportSectionView: View {
                 Divider().padding(.leading, 16)
                 toggleRow("Часы", isOn: $exportSettings.pngOptions.hours)
                 Divider().padding(.leading, 16)
-                toggleRow("Расчётный заработок", isOn: $exportSettings.pngOptions.pay)
+                toggleRow("Оплата", isOn: $exportSettings.pngOptions.pay)
                 Divider().padding(.leading, 16)
                 toggleRow("Чаевые", isOn: $exportSettings.pngOptions.tips)
-                Divider().padding(.leading, 16)
-                toggleRow("Планируемый заработок", isOn: $exportSettings.pngOptions.planned)
-                Divider().padding(.leading, 16)
-                toggleRow("Фактические выплаты", isOn: $exportSettings.pngOptions.paid)
                 Divider().padding(.leading, 16)
                 toggleRow("Заметки", isOn: $exportSettings.pngOptions.notes)
                 Divider().padding(.leading, 16)

@@ -7,7 +7,6 @@ private struct DayDraft: Equatable {
     var typeID: Int?
     var hours: String
     var tips: String
-    var paid: String
     var note: String
 }
 
@@ -16,7 +15,7 @@ struct ScheduleView: View {
 
     @State private var month: Date = ScheduleView.startOfMonth(Date())
     @State private var selectedDay: String = Store.today()
-    @State private var draft = DayDraft(typeID: nil, hours: "", tips: "", paid: "", note: "")
+    @State private var draft = DayDraft(typeID: nil, hours: "", tips: "", note: "")
     @State private var pendingDay: String?
     @State private var showLeaveDialog = false
     @State private var showDeleteDialog = false
@@ -288,10 +287,7 @@ struct ScheduleView: View {
                     field(label: "Часов", text: $draft.hours)
                     Divider().frame(height: 34)
                     field(label: "Чаевые", text: $draft.tips)
-                        .padding(.leading, 12)
-                    Divider().frame(height: 34)
-                    field(label: "Выплата", text: $draft.paid)
-                        .padding(.leading, 12)
+                        .padding(.leading, 16)
                 }
                 .padding(12)
                 .background(Color.appField, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -342,7 +338,7 @@ struct ScheduleView: View {
             }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Отметка, часы, чаевые и фактическая выплата будут удалены. Заметка за этот день сохранится.")
+            Text("Отметка, часы и чаевые будут удалены. Заметка за этот день сохранится.")
         }
     }
 
@@ -410,11 +406,9 @@ struct ScheduleView: View {
             if type.kind == .work {
                 let hours = Format.parse(draft.hours)
                 let tips = Format.parse(draft.tips)
-                let paid = Format.parse(draft.paid)
                 let currency = store.data.settings.currency
                 let dayMode = store.payMode == .day
                 let pay = dayMode ? store.data.settings.dayRate : hours * store.data.settings.rate
-                let planned = pay + tips
                 let detail = dayMode
                     ? "1 смена × " + Format.money(store.data.settings.dayRate, currency)
                     : Format.hours(hours) + " ч × " + Format.money(store.data.settings.rate, currency)
@@ -429,15 +423,7 @@ struct ScheduleView: View {
                     Divider().padding(.leading, 12)
                     moneyRow(title: "Чаевые", detail: nil, value: tips, currency: currency)
                     Divider().padding(.leading, 12)
-                    moneyRow(title: "Планируемый заработок", detail: "оплата + чаевые", value: planned, currency: currency, accent: true)
-                    if paid > 0 {
-                        Divider().padding(.leading, 12)
-                        moneyRow(title: "Фактическая выплата", detail: nil, value: paid, currency: currency)
-                        if planned - paid > 0 {
-                            Divider().padding(.leading, 12)
-                            moneyRow(title: "Осталось получить", detail: nil, value: planned - paid, currency: currency)
-                        }
-                    }
+                    moneyRow(title: "Итого за день", detail: nil, value: pay + tips, currency: currency, accent: true)
                 }
                 .background(Color.appField, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else if type.kind == .event {
@@ -487,10 +473,6 @@ struct ScheduleView: View {
         guard let type = store.type(for: draft.typeID), type.kind == .work else { return false }
         if Format.round2(Format.parse(draft.hours)) != Format.round2(shift?.hours ?? 0) { return true }
         if Format.round2(Format.parse(draft.tips)) != Format.round2(shift?.tips ?? 0) { return true }
-        let paidText = draft.paid.trimmingCharacters(in: .whitespacesAndNewlines)
-        let draftPaid = paidText.isEmpty ? nil : Format.round2(Format.parse(paidText))
-        let savedPaid = shift?.paid.map { Format.round2($0) }
-        if draftPaid != savedPaid { return true }
         return false
     }
 
@@ -524,9 +506,7 @@ struct ScheduleView: View {
         let existing = store.shift(on: selectedDay)
         let hours = type.kind == .work ? Format.parse(draft.hours) : (existing?.hours ?? 0)
         let tips = type.kind == .work ? Format.parse(draft.tips) : (existing?.tips ?? 0)
-        let paidText = draft.paid.trimmingCharacters(in: .whitespacesAndNewlines)
-        let paid = type.kind == .work && !paidText.isEmpty ? Format.parse(paidText) : nil
-        store.setShift(day: selectedDay, typeID: type.id, hours: hours, tips: tips, paid: paid)
+        store.setShift(day: selectedDay, typeID: type.id, hours: hours, tips: tips)
         loadDraft()
     }
 
@@ -556,7 +536,6 @@ struct ScheduleView: View {
             typeID: shift?.typeID,
             hours: shift.map { $0.hours > 0 ? Format.hours($0.hours) : "" } ?? "",
             tips: shift.map { $0.tips > 0 ? Format.hours($0.tips) : "" } ?? "",
-            paid: shift.flatMap { $0.paid }.map { Format.hours($0) } ?? "",
             note: store.note(for: selectedDay)
         )
     }

@@ -165,7 +165,7 @@ struct AppSettingsView: View {
                         actionRow(
                             icon: "square.and.arrow.up",
                             title: "Сохранить календарь в файл",
-                            subtitle: "Файл .db со сменами, выплатами, типами, заметками и настройками"
+                            subtitle: "Файл .db со сменами, типами, заметками и настройками"
                         )
                     }
                     .buttonStyle(.plain)
@@ -246,7 +246,7 @@ struct AppSettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                HintText(text: "Кнопка отправляет .db со сменами, фактическими выплатами, типами, заметками и настройками через вашего бота. Для отправки нужен токен, указанный в «Статистике → Telegram».")
+                HintText(text: "Кнопка отправляет .db со сменами, типами, заметками и настройками через вашего бота. Для отправки нужен токен, указанный в «Статистике → Telegram».")
 
                 SectionTitle(text: "Опасная зона")
                     .padding(.top, 8)
@@ -258,7 +258,7 @@ struct AppSettingsView: View {
                         actionRow(
                             icon: "trash",
                             title: "Удалить все данные",
-                            subtitle: "Смены, выплаты, типы, заметки и настройки без возможности восстановления",
+                            subtitle: "Смены, типы, заметки и настройки без возможности восстановления",
                             destructive: true
                         )
                     }

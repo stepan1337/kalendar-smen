@@ -69,14 +69,10 @@ struct ExportImageCard: View {
         if options.shifts { result.append(("Смен", String(stats.shifts), false)) }
         if options.offs { result.append(("Выходных", String(stats.offs), false)) }
         if options.hours { result.append(("Часов", Format.hours(stats.hours), false)) }
-        if options.pay { result.append(("Расчётный", Format.money(stats.pay, currency), false)) }
+        if options.pay { result.append(("Оплата", Format.money(stats.pay, currency), false)) }
         if options.tips { result.append(("Чаевые", Format.money(stats.tips, currency), false)) }
-        if options.planned { result.append(("Планируемый", Format.money(stats.planned, currency), true)) }
-        if options.paid {
-            result.append(("Выплаты", stats.paidCount > 0 ? Format.money(stats.paid, currency) : "—", false))
-        }
-        if options.planned && options.paid && stats.paidCount > 0 {
-            result.append(("Осталось", Format.money(max(0, stats.planned - stats.paid), currency), false))
+        if options.pay || options.tips {
+            result.append(("Всего", Format.money(stats.total, currency), true))
         }
         return result
     }
@@ -219,11 +215,7 @@ struct ExportImageCard: View {
             }
 
             if let row {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 70), spacing: 8)],
-                    alignment: .leading,
-                    spacing: 8
-                ) {
+                HStack(spacing: 16) {
                     if options.hours {
                         valueBlock("Часов", Format.hours(row.shift.hours) + " ч")
                     }
@@ -232,9 +224,6 @@ struct ExportImageCard: View {
                     }
                     if options.tips {
                         valueBlock("Чаевые", Format.money(row.shift.tips, currency))
-                    }
-                    if options.paid {
-                        valueBlock("Выплата", row.paid.map { Format.money($0, currency) } ?? "—")
                     }
                 }
             }
@@ -299,11 +288,6 @@ struct ExportImageCard: View {
                                     .font(.caption)
                                     .foregroundStyle(theme.hint)
                             }
-                            if options.paid, row.type?.kind == .work, let paid = row.paid {
-                                Text("выплата " + Format.money(paid, currency))
-                                    .font(.caption)
-                                    .foregroundStyle(theme.hint)
-                            }
                         }
                     }
                     .padding(.vertical, 6)
@@ -320,26 +304,12 @@ struct ExportImageCard: View {
 
     // MARK: - Chart
 
-    private func chartValue(_ row: ExportRow) -> Double {
-        guard row.type?.kind == .work else { return 0 }
-        if options.pay || options.tips {
-            return (options.pay ? row.pay : 0) + (options.tips ? row.shift.tips : 0)
-        }
-        if options.planned {
-            return row.pay + row.shift.tips
-        }
-        if options.paid {
-            return row.paid ?? 0
-        }
-        return 0
-    }
-
     private var chartPoints: [PNGChartPoint] {
-        guard options.pay || options.tips || options.planned || options.paid else { return [] }
+        guard options.pay || options.tips else { return [] }
 
         func value(for day: String) -> Double {
-            guard let row = rowMap[day] else { return 0 }
-            return chartValue(row)
+            guard let row = rowMap[day], row.type?.kind == .work else { return 0 }
+            return (options.pay ? row.pay : 0) + (options.tips ? row.shift.tips : 0)
         }
 
         switch data.period.kind {
@@ -378,7 +348,7 @@ struct ExportImageCard: View {
             }
             return grouped.keys.sorted().enumerated().map { index, key in
                 let total = (grouped[key] ?? []).reduce(0.0) { sum, row in
-                    sum + chartValue(row)
+                    sum + (options.pay ? row.pay : 0) + (options.tips ? row.shift.tips : 0)
                 }
                 let month = String(key.suffix(2))
                 let year = String(key.prefix(4).suffix(2))
