@@ -108,11 +108,13 @@ struct RootView: View {
 @main
 struct ShiftsApp: App {
     @StateObject private var store = Store()
+    @StateObject private var exportSettings = ExportSettings()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .environmentObject(exportSettings)
                 .tint(.accentColor)
                 .preferredColorScheme(store.data.settings.theme.colorScheme)
         }

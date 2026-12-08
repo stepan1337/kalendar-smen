@@ -5,11 +5,14 @@ import UserNotifications
 
 struct AppSettingsView: View {
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var exportSettings: ExportSettings
+    @StateObject private var telegram = TelegramExporter()
 
     @State private var showShare = false
     @State private var exportURL: URL?
     @State private var showImport = false
     @State private var alert: SettingsAlert?
+    @State private var databaseScope: DatabaseScope = .all
 
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderHour") private var reminderHour = 20
@@ -30,6 +33,13 @@ struct AppSettingsView: View {
             case .error(let message): return "error-" + message
             }
         }
+    }
+
+    private enum DatabaseScope: String, CaseIterable, Identifiable {
+        case all = "Весь календарь"
+        case period = "Выбранный период"
+
+        var id: String { rawValue }
     }
 
     private var themeBinding: Binding<AppTheme> {
@@ -166,6 +176,67 @@ struct AppSettingsView: View {
 
                 HintText(text: "Файл можно сохранить в «Файлы», отправить в Telegram или на почту. При восстановлении текущий календарь заменяется данными из файла.")
 
+                SectionTitle(text: "Telegram")
+                    .padding(.top, 8)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Что выгружать в .db")
+                        .font(.caption)
+                        .foregroundStyle(Color.appHint)
+                    Picker("Что выгружать в .db", selection: $databaseScope) {
+                        ForEach(DatabaseScope.allCases) { scope in
+                            Text(scope.rawValue).tag(scope)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .padding(16)
+                .card()
+
+                Button {
+                    sendCalendar()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "paperplane.fill")
+                        Text("Выгрузить календарь в Telegram")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(exportSettings.tokenReady ? Color.accentColor : Color.gray.opacity(0.4), lineWidth: 1)
+                    )
+                    .foregroundStyle(exportSettings.tokenReady ? Color.accentColor : Color.gray)
+                }
+                .buttonStyle(.plain)
+                .disabled(!exportSettings.tokenReady || telegram.isBusy)
+                .padding(.top, 4)
+
+                if databaseScope == .period {
+                    Text("Период: \(exportSettings.period.title)")
+                        .font(.caption)
+                        .foregroundStyle(Color.appHint)
+                    Text("При восстановлении такого файла календарь заменится только выбранным периодом.")
+                        .font(.caption)
+                        .foregroundStyle(Color.orange)
+                }
+
+                if !exportSettings.tokenReady {
+                    HintText(text: "Сначала задайте токен бота в «Статистике → Telegram».")
+                }
+
+                if !telegram.status.isEmpty {
+                    Text(telegram.status)
+                        .font(.footnote)
+                        .foregroundStyle(telegram.status.hasPrefix("Ошибка") ? Color.red : Color.appHint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                HintText(text: "Кнопка отправляет .db со сменами, типами, заметками и настройками через вашего бота. Для отправки нужен токен, указанный в «Статистике → Telegram».")
+
                 SectionTitle(text: "Опасная зона")
                     .padding(.top, 8)
 
@@ -288,6 +359,17 @@ struct AppSettingsView: View {
         do {
             exportURL = try BackupManager.export(store.data)
             showShare = true
+        } catch {
+            alert = .error(error.localizedDescription)
+        }
+    }
+
+    private func sendCalendar() {
+        guard exportSettings.tokenReady else { return }
+        do {
+            let data = databaseScope == .all ? store.data : store.exportData(for: exportSettings.period)
+            let url = try BackupManager.export(data)
+            telegram.sendDatabase(url: url, token: exportSettings.botToken)
         } catch {
             alert = .error(error.localizedDescription)
         }

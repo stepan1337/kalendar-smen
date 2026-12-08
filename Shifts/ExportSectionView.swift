@@ -3,6 +3,7 @@ import UIKit
 
 struct ExportSectionView: View {
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var exportSettings: ExportSettings
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var telegram = TelegramExporter()
 
@@ -12,11 +13,6 @@ struct ExportSectionView: View {
     @State private var sendPay = true
     @State private var sendNotes = true
 
-    @State private var exportPeriod = ExportPeriod.currentMonth()
-    @State private var databaseScope: DatabaseScope = .all
-
-    @State private var botToken = ""
-    @State private var loadedToken = false
     @State private var exportError: String?
 
     @State private var pngShifts = true
@@ -32,22 +28,6 @@ struct ExportSectionView: View {
     @State private var pngFileURL: URL?
     @State private var showPNGPreview = false
     @State private var isRenderingPNG = false
-
-    private enum DatabaseScope: String, CaseIterable, Identifiable {
-        case all = "Весь календарь"
-        case period = "Выбранный период"
-
-        var id: String { rawValue }
-    }
-
-    private var tokenReady: Bool {
-        !botToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var tokenIsSaved: Bool {
-        let saved = Keychain.get("telegramBotToken") ?? ""
-        return tokenReady && botToken.trimmingCharacters(in: .whitespacesAndNewlines) == saved
-    }
 
     private var allBinding: Binding<Bool> {
         Binding(
@@ -108,7 +88,7 @@ struct ExportSectionView: View {
                 .font(.caption)
                 .foregroundStyle(Color.appHint)
 
-            ExportPeriodPicker(period: $exportPeriod)
+            ExportPeriodPicker(period: $exportSettings.period)
                 .padding(16)
                 .card()
 
@@ -122,7 +102,7 @@ struct ExportSectionView: View {
                     Text("Токен вашего бота")
                         .font(.caption)
                         .foregroundStyle(Color.appHint)
-                    SecureField("123456789:AA...", text: $botToken)
+                    SecureField("123456789:AA...", text: $exportSettings.botToken)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
@@ -131,14 +111,14 @@ struct ExportSectionView: View {
                 Divider().padding(.leading, 16)
 
                 Button {
-                    Keychain.set(botToken.trimmingCharacters(in: .whitespacesAndNewlines), for: "telegramBotToken")
+                    exportSettings.saveToken()
                     hideKeyboard()
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "key.fill")
                         Text("Сохранить токен")
                         Spacer()
-                        if tokenIsSaved {
+                        if exportSettings.tokenIsSaved {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Color.green)
                         }
@@ -168,7 +148,7 @@ struct ExportSectionView: View {
             .card()
 
             Button {
-                let periodData = store.periodData(for: exportPeriod)
+                let periodData = store.periodData(for: exportSettings.period)
                 let options = ExportOptions(
                     shifts: sendShifts,
                     hours: sendHours,
@@ -177,7 +157,7 @@ struct ExportSectionView: View {
                     notes: sendNotes
                 )
                 let report = TelegramReport.build(periodData: periodData, options: options)
-                telegram.send(report: report, token: botToken)
+                telegram.send(report: report, token: exportSettings.botToken)
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "paperplane.fill")
@@ -188,61 +168,13 @@ struct ExportSectionView: View {
                 .padding(.vertical, 13)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(anySelected && tokenReady ? Color.accentColor : Color.gray.opacity(0.3))
+                        .fill(anySelected && exportSettings.tokenReady ? Color.accentColor : Color.gray.opacity(0.3))
                 )
                 .foregroundStyle(Color.white)
             }
             .buttonStyle(.plain)
-            .disabled(!anySelected || !tokenReady || telegram.isBusy)
+            .disabled(!anySelected || !exportSettings.tokenReady || telegram.isBusy)
             .padding(.top, 4)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Что выгружать в .db")
-                    .font(.caption)
-                    .foregroundStyle(Color.appHint)
-                Picker("Что выгружать в .db", selection: $databaseScope) {
-                    ForEach(DatabaseScope.allCases) { scope in
-                        Text(scope.rawValue).tag(scope)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
-            .padding(.top, 6)
-
-            Button {
-                do {
-                    let data = databaseScope == .all ? store.data : store.exportData(for: exportPeriod)
-                    let url = try BackupManager.export(data)
-                    telegram.sendDatabase(url: url, token: botToken)
-                } catch {
-                    exportError = error.localizedDescription
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "doc.badge.arrow.up")
-                    Text("Выгрузить календарь Telegram")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                .font(.body.weight(.medium))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(tokenReady ? Color.accentColor : Color.gray.opacity(0.4), lineWidth: 1)
-                )
-                .foregroundStyle(tokenReady ? Color.accentColor : Color.gray)
-            }
-            .buttonStyle(.plain)
-            .disabled(!tokenReady || telegram.isBusy)
-            .padding(.top, 2)
-
-            if databaseScope == .period {
-                Text("При восстановлении такого файла календарь заменится только выбранным периодом.")
-                    .font(.caption)
-                    .foregroundStyle(Color.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
 
             if !telegram.status.isEmpty {
                 Text(telegram.status)
@@ -251,7 +183,7 @@ struct ExportSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Статистика отправляется за выбранный период, .db — весь календарь или выбранный период. Заметки включаются, если включена галочка «Заметки». Если Telegram не открывается, проверьте VPN.")
+            HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Статистика отправляется за выбранный период. Заметки включаются, если включена галочка «Заметки». Если Telegram не открывается, проверьте VPN.")
 
             SectionTitle(text: "PNG")
                 .padding(.top, 8)
@@ -307,11 +239,6 @@ struct ExportSectionView: View {
 
             HintText(text: "PNG можно сохранить в Фото или отправить в Telegram, WhatsApp и другие приложения через системное меню.")
         }
-        .onAppear {
-            guard !loadedToken else { return }
-            botToken = Keychain.get("telegramBotToken") ?? ""
-            loadedToken = true
-        }
         .sheet(isPresented: $showPNGPreview) {
             if let pngImage {
                 PNGPreviewSheet(image: pngImage, fileURL: pngFileURL)
@@ -334,7 +261,7 @@ struct ExportSectionView: View {
     }
 
     private func generatePNG() {
-        let periodData = store.periodData(for: exportPeriod)
+        let periodData = store.periodData(for: exportSettings.period)
         let options = ExportOptions(
             shifts: pngShifts,
             hours: pngHours,
