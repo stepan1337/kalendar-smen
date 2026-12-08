@@ -385,7 +385,7 @@ struct ExportImageCard: View {
     private var typesSection: some View {
         if !usedTypes.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                sectionTitle("Типы")
+                sectionTitle("Расшифровка цветов")
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(usedTypes) { type in
                         HStack(spacing: 6) {

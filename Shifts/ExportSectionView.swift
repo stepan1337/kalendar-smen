@@ -8,10 +8,14 @@ struct ExportSectionView: View {
     @StateObject private var telegram = TelegramExporter()
 
     @State private var sendShifts = true
+    @State private var sendOffs = true
     @State private var sendHours = true
     @State private var sendTips = true
     @State private var sendPay = true
     @State private var sendNotes = true
+    @State private var sendCalendar = true
+    @State private var sendChart = true
+    @State private var sendTypes = true
 
     @State private var exportError: String?
 
@@ -31,19 +35,27 @@ struct ExportSectionView: View {
 
     private var allBinding: Binding<Bool> {
         Binding(
-            get: { sendShifts && sendHours && sendTips && sendPay && sendNotes },
+            get: {
+                sendShifts && sendOffs && sendHours && sendTips && sendPay &&
+                sendNotes && sendCalendar && sendChart && sendTypes
+            },
             set: { value in
                 sendShifts = value
+                sendOffs = value
                 sendHours = value
                 sendTips = value
                 sendPay = value
                 sendNotes = value
+                sendCalendar = value
+                sendChart = value
+                sendTypes = value
             }
         )
     }
 
     private var anySelected: Bool {
-        sendShifts || sendHours || sendTips || sendPay || sendNotes
+        sendShifts || sendOffs || sendHours || sendTips || sendPay ||
+        sendNotes || sendCalendar || sendChart || sendTypes
     }
 
     private var pngAnySelected: Bool {
@@ -133,15 +145,23 @@ struct ExportSectionView: View {
             HintText(text: "Создайте своего бота у @BotFather и вставьте сюда его токен. Данные будут отправляться через вашего бота, а не через наш. Токен хранится в Keychain.")
 
             VStack(spacing: 0) {
-                toggleRow("Смены", isOn: $sendShifts)
+                toggleRow("Смены и события", isOn: $sendShifts)
+                Divider().padding(.leading, 16)
+                toggleRow("Выходные", isOn: $sendOffs)
                 Divider().padding(.leading, 16)
                 toggleRow("Часы", isOn: $sendHours)
                 Divider().padding(.leading, 16)
+                toggleRow("Оплата", isOn: $sendPay)
+                Divider().padding(.leading, 16)
                 toggleRow("Чаевые", isOn: $sendTips)
                 Divider().padding(.leading, 16)
-                toggleRow("Ставка и оплата", isOn: $sendPay)
-                Divider().padding(.leading, 16)
                 toggleRow("Заметки", isOn: $sendNotes)
+                Divider().padding(.leading, 16)
+                toggleRow("Календарь", isOn: $sendCalendar)
+                Divider().padding(.leading, 16)
+                toggleRow("График", isOn: $sendChart)
+                Divider().padding(.leading, 16)
+                toggleRow("Расшифровка цветов", isOn: $sendTypes)
                 Divider().padding(.leading, 16)
                 toggleRow("Всё вместе", isOn: allBinding)
             }
@@ -154,7 +174,11 @@ struct ExportSectionView: View {
                     hours: sendHours,
                     tips: sendTips,
                     pay: sendPay,
-                    notes: sendNotes
+                    notes: sendNotes,
+                    offs: sendOffs,
+                    calendar: sendCalendar,
+                    chart: sendChart,
+                    types: sendTypes
                 )
                 let report = TelegramReport.build(periodData: periodData, options: options)
                 telegram.send(report: report, token: exportSettings.botToken)
@@ -183,7 +207,7 @@ struct ExportSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Статистика отправляется за выбранный период. Заметки включаются, если включена галочка «Заметки». Если Telegram не открывается, проверьте VPN.")
+            HintText(text: "Откроется ваш бот. Нажмите в нём Start и вернитесь в приложение — данные придут в чат. Статистика отправляется за выбранный период. Галочки выбирают, что попадёт в сообщение: таблица смен, итоги, график, расшифровка цветов и заметки. Если Telegram не открывается, проверьте VPN.")
 
             SectionTitle(text: "PNG")
                 .padding(.top, 8)
@@ -205,7 +229,7 @@ struct ExportSectionView: View {
                 Divider().padding(.leading, 16)
                 toggleRow("График", isOn: $pngChart)
                 Divider().padding(.leading, 16)
-                toggleRow("Легенда типов", isOn: $pngTypes)
+                toggleRow("Расшифровка цветов", isOn: $pngTypes)
                 Divider().padding(.leading, 16)
                 toggleRow("Всё вместе", isOn: pngAllBinding)
             }

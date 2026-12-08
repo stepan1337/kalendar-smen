@@ -12,7 +12,7 @@ struct ExportOptions {
     var types: Bool = true
 
     var anySelected: Bool {
-        shifts || hours || tips || pay || notes
+        shifts || offs || hours || tips || pay || notes || calendar || chart || types
     }
 }
 
@@ -30,6 +30,7 @@ enum TelegramReport {
         let rowsToShow = periodData.rows.filter { row in
             guard let type = row.type else { return false }
             let isWork = type.kind == .work
+            if options.calendar { return true }
             return options.shifts
                 || (isWork && (options.hours || options.pay || (options.tips && row.shift.tips > 0)))
         }
@@ -38,7 +39,7 @@ enum TelegramReport {
             ? periodData.notes.sorted { $0.key < $1.key }
             : []
 
-        guard !rowsToShow.isEmpty || !notes.isEmpty else {
+        guard !periodData.rows.isEmpty || !periodData.notes.isEmpty else {
             return "📊 <b>Смены</b>\n<i>\(escape(period.title))</i>\n\nЗа выбранный период данных нет."
         }
 
@@ -46,7 +47,7 @@ enum TelegramReport {
             "📊 <b>Данные «Смены»</b>\n<i>\(escape(period.title))</i>"
         ]
 
-        if !rowsToShow.isEmpty {
+        if options.calendar, !rowsToShow.isEmpty {
             let grouped = Dictionary(grouping: rowsToShow) { String($0.shift.day.prefix(7)) }
 
             for key in grouped.keys.sorted() {
@@ -98,6 +99,14 @@ enum TelegramReport {
             }
         }
 
+        if let chart = chartBlock(periodData, options: options, currency: currency) {
+            blocks.append(chart)
+        }
+
+        if let legend = legendBlock(periodData, options: options) {
+            blocks.append(legend)
+        }
+
         if !notes.isEmpty {
             var lines = ["<b>Заметки</b>"]
             for (day, note) in notes {
@@ -108,7 +117,13 @@ enum TelegramReport {
         }
 
         let stats = periodData.stats
-        var totals: [String] = ["Рабочих смен: \(stats.shifts)"]
+        var totals: [String] = []
+        if options.shifts {
+            totals.append("Рабочих смен: \(stats.shifts)")
+        }
+        if options.offs {
+            totals.append("Выходных: \(stats.offs)")
+        }
         if options.hours {
             totals.append("Отработано часов: \(Format.hours(stats.hours))")
         }
@@ -121,9 +136,145 @@ enum TelegramReport {
         if options.pay || options.tips {
             totals.append("Всего: \(tableMoney(stats.total, currency))")
         }
-        blocks.append("<b>Итого</b>\n<pre>\(escape(totals.joined(separator: "\n")))</pre>")
+        if !totals.isEmpty {
+            blocks.append("<b>Итого</b>\n<pre>\(escape(totals.joined(separator: "\n")))</pre>")
+        }
 
         return blocks.joined(separator: "\n\n")
+    }
+
+    private struct TextChartPoint {
+        let label: String
+        let value: Double
+    }
+
+    private static func chartBlock(_ data: PeriodData, options: ExportOptions, currency: String) -> String? {
+        guard options.chart else { return nil }
+        let points = chartPoints(data, options: options)
+        guard let maxValue = points.map(\.value).max(), maxValue > 0 else { return nil }
+
+        let labelWidth = points.map { $0.label.count }.max() ?? 0
+        let lines = points.map { point -> String in
+            let length = max(1, Int(round(point.value / maxValue * 10)))
+            let bar = String(repeating: "█", count: length)
+            return pad(point.label, labelWidth, right: false)
+                + "  " + bar
+                + "  " + tableMoney(point.value, currency)
+        }
+
+        return "<b>График</b>\n<pre>\(escape(lines.joined(separator: "\n")))</pre>"
+    }
+
+    private static func chartPoints(_ data: PeriodData, options: ExportOptions) -> [TextChartPoint] {
+        guard options.pay || options.tips else { return [] }
+
+        func value(for row: ExportRow) -> Double {
+            guard row.type?.kind == .work else { return 0 }
+            return (options.pay ? row.pay : 0) + (options.tips ? row.shift.tips : 0)
+        }
+
+        let workRows = data.rows.filter { $0.type?.kind == .work }
+
+        switch data.period.kind {
+        case .month:
+            let grouped = Dictionary(grouping: workRows) { $0.shift.day }
+            return grouped.keys.sorted().compactMap { day in
+                let value = (grouped[day] ?? []).reduce(0.0) { $0 + value(for: $1) }
+                guard value > 0 else { return nil }
+                return TextChartPoint(label: Format.shortDay(day), value: value)
+            }
+
+        case .day:
+            let value = workRows.reduce(0.0) { $0 + value(for: $1) }
+            guard value > 0, let day = workRows.first?.shift.day else { return [] }
+            return [TextChartPoint(label: Format.shortDay(day), value: value)]
+
+        case .range:
+            let range = data.period.normalizedRange
+            guard let start = Format.date(fromDay: range.start),
+                  let end = Format.date(fromDay: range.end) else { return [] }
+            let calendar = Calendar(identifier: .gregorian)
+            let dayCount = (calendar.dateComponents([.day], from: start, to: end).day ?? 0) + 1
+
+            if dayCount <= 31 {
+                let grouped = Dictionary(grouping: workRows) { $0.shift.day }
+                return grouped.keys.sorted().compactMap { day in
+                    let value = (grouped[day] ?? []).reduce(0.0) { $0 + value(for: $1) }
+                    guard value > 0 else { return nil }
+                    return TextChartPoint(label: Format.shortDay(day), value: value)
+                }
+            }
+
+            let grouped = Dictionary(grouping: workRows) { String($0.shift.day.prefix(7)) }
+            return grouped.keys.sorted().compactMap { key in
+                let value = (grouped[key] ?? []).reduce(0.0) { $0 + value(for: $1) }
+                guard value > 0 else { return nil }
+                let label = String(key.suffix(2)) + "." + String(key.prefix(4).suffix(2))
+                return TextChartPoint(label: label, value: value)
+            }
+        }
+    }
+
+    private static func legendBlock(_ data: PeriodData, options: ExportOptions) -> String? {
+        guard options.types else { return nil }
+
+        var seen = Set<Int>()
+        var types: [ShiftType] = []
+        for row in data.rows {
+            guard let type = row.type, !seen.contains(type.id) else { continue }
+            seen.insert(type.id)
+            types.append(type)
+        }
+
+        guard !types.isEmpty else { return nil }
+
+        let lines = types.sorted { $0.id < $1.id }.map { type in
+            "\(colorEmoji(type)) \(escape(type.name)) — \(type.kind.title)"
+        }
+        return "<b>Расшифровка цветов</b>\n" + lines.joined(separator: "\n")
+    }
+
+    private static func colorEmoji(_ type: ShiftType) -> String {
+        let hex = type.colorHex ?? defaultHex(for: type.kind)
+        guard let rgb = parseHex(hex) else { return "⚪️" }
+        let (red, green, blue) = rgb
+        let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
+
+        if brightness < 0.15 { return "⚫️" }
+        if max(red, green, blue) - min(red, green, blue) < 0.08 {
+            return brightness < 0.35 ? "⚫️" : "⚪️"
+        }
+
+        if red > green && red > blue {
+            if green > 0.55 && blue < 0.35 { return "🟠" }
+            if green > 0.7 && blue < 0.5 { return "🟡" }
+            if blue > 0.5 { return "🟣" }
+            return "🔴"
+        }
+        if green > red && green > blue { return "🟢" }
+        if blue > red && blue > green {
+            return red > 0.4 ? "🟣" : "🔵"
+        }
+        return "⚪️"
+    }
+
+    private static func defaultHex(for kind: ShiftKind) -> String {
+        switch kind {
+        case .work: return "#2481CC"
+        case .off: return "#8E8E93"
+        case .event: return "#AF52DE"
+        }
+    }
+
+    private static func parseHex(_ hex: String) -> (Double, Double, Double)? {
+        var value = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if value.hasPrefix("#") { value.removeFirst() }
+        guard value.count == 6, let number = UInt64(value, radix: 16) else { return nil }
+        return (
+            Double((number >> 16) & 0xFF) / 255,
+            Double((number >> 8) & 0xFF) / 255,
+            Double(number & 0xFF) / 255
+        )
     }
 
     private static func pad(_ value: String, _ width: Int, right: Bool) -> String {
