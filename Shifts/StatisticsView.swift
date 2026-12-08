@@ -47,6 +47,9 @@ struct StatisticsView: View {
                 EarningsChartView(monthKey: Format.monthKey(month))
                     .padding(16)
                     .card()
+
+                ExportSectionView()
+                    .padding(.top, 8)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)

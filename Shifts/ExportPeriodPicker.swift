@@ -29,6 +29,7 @@ struct ExportPeriodPicker: View {
 
             quickButton
         }
+        .environment(\.locale, Locale(identifier: "ru_RU"))
     }
 
     private var monthControls: some View {
