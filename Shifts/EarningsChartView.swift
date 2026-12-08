@@ -199,8 +199,7 @@ struct EarningsChartView: View {
         var total = 0.0
         for shift in store.data.shifts where shift.day == day {
             guard let type = store.type(for: shift.typeID), type.kind == .work else { continue }
-            let pay = store.payMode == .day ? store.data.settings.dayRate : shift.hours * store.data.settings.rate
-            total += pay + shift.tips
+            total += store.shiftPay(shift) + shift.tips
         }
         return Format.round2(total)
     }

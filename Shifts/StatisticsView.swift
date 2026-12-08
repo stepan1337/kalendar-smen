@@ -59,6 +59,8 @@ struct StatisticsView: View {
 
     private var summaryCard: some View {
         let stats = summary
+        let paidText = stats.paidCount > 0 ? Format.money(stats.paid, currency) : "—"
+        let remaining = Format.round2(stats.planned - stats.paid)
         return VStack(spacing: 0) {
             statRow("Смен", String(stats.shifts))
             Divider().padding(.leading, 16)
@@ -66,11 +68,17 @@ struct StatisticsView: View {
             Divider().padding(.leading, 16)
             statRow("Часов", Format.hours(stats.hours) + " ч")
             Divider().padding(.leading, 16)
-            statRow("По ставке", Format.money(stats.pay, currency))
+            statRow("Расчётный заработок", Format.money(stats.pay, currency))
             Divider().padding(.leading, 16)
             statRow("Чаевые", Format.money(stats.tips, currency))
             Divider().padding(.leading, 16)
-            statRow("Всего", Format.money(stats.total, currency), accent: true)
+            statRow("Планируемый заработок", Format.money(stats.planned, currency), accent: true)
+            Divider().padding(.leading, 16)
+            statRow("Фактические выплаты", paidText)
+            if stats.paidCount > 0 {
+                Divider().padding(.leading, 16)
+                statRow("Осталось получить", Format.money(max(0, remaining), currency))
+            }
         }
         .card()
     }

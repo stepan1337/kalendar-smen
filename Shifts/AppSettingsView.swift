@@ -12,7 +12,7 @@ struct AppSettingsView: View {
     @State private var exportURL: URL?
     @State private var showImport = false
     @State private var alert: SettingsAlert?
-    @State private var databaseScope: DatabaseScope = .all
+    @AppStorage("telegramDatabaseScope") private var databaseScopeRaw = DatabaseScope.all.rawValue
 
     @AppStorage("reminderEnabled") private var reminderEnabled = false
     @AppStorage("reminderHour") private var reminderHour = 20
@@ -40,6 +40,17 @@ struct AppSettingsView: View {
         case period = "Выбранный период"
 
         var id: String { rawValue }
+    }
+
+    private var databaseScope: DatabaseScope {
+        DatabaseScope(rawValue: databaseScopeRaw) ?? .all
+    }
+
+    private var databaseScopeBinding: Binding<DatabaseScope> {
+        Binding(
+            get: { databaseScope },
+            set: { databaseScopeRaw = $0.rawValue }
+        )
     }
 
     private var themeBinding: Binding<AppTheme> {
@@ -154,7 +165,7 @@ struct AppSettingsView: View {
                         actionRow(
                             icon: "square.and.arrow.up",
                             title: "Сохранить календарь в файл",
-                            subtitle: "Файл .db со сменами, типами, заметками и настройками"
+                            subtitle: "Файл .db со сменами, выплатами, типами, заметками и настройками"
                         )
                     }
                     .buttonStyle(.plain)
@@ -183,7 +194,7 @@ struct AppSettingsView: View {
                     Text("Что выгружать в .db")
                         .font(.caption)
                         .foregroundStyle(Color.appHint)
-                    Picker("Что выгружать в .db", selection: $databaseScope) {
+                    Picker("Что выгружать в .db", selection: databaseScopeBinding) {
                         ForEach(DatabaseScope.allCases) { scope in
                             Text(scope.rawValue).tag(scope)
                         }
@@ -235,7 +246,7 @@ struct AppSettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                HintText(text: "Кнопка отправляет .db со сменами, типами, заметками и настройками через вашего бота. Для отправки нужен токен, указанный в «Статистике → Telegram».")
+                HintText(text: "Кнопка отправляет .db со сменами, фактическими выплатами, типами, заметками и настройками через вашего бота. Для отправки нужен токен, указанный в «Статистике → Telegram».")
 
                 SectionTitle(text: "Опасная зона")
                     .padding(.top, 8)
@@ -247,7 +258,7 @@ struct AppSettingsView: View {
                         actionRow(
                             icon: "trash",
                             title: "Удалить все данные",
-                            subtitle: "Смены, типы, заметки и настройки без возможности восстановления",
+                            subtitle: "Смены, выплаты, типы, заметки и настройки без возможности восстановления",
                             destructive: true
                         )
                     }

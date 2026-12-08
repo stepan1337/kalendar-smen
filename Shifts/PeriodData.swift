@@ -6,6 +6,7 @@ struct ExportRow: Identifiable {
     let pay: Double
 
     var id: Int { shift.id }
+    var paid: Double? { shift.paid }
 }
 
 struct PeriodData {

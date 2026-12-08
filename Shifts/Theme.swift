@@ -123,7 +123,6 @@ struct TotalsCard: View {
     var body: some View {
         let stats = store.stats()
         let currency = store.data.settings.currency
-        let payTitle = store.payMode == .day ? "По дням" : "По часам"
 
         VStack(spacing: 0) {
             row(title: "Отработано смен", value: String(stats.shifts))
@@ -132,11 +131,17 @@ struct TotalsCard: View {
             Divider().padding(.leading, 16)
             row(title: "Отработано часов", value: Format.hours(stats.hours) + " ч")
             Divider().padding(.leading, 16)
-            row(title: payTitle, value: Format.money(stats.pay, currency))
+            row(title: "Расчётный заработок", value: Format.money(stats.pay, currency))
             Divider().padding(.leading, 16)
             row(title: "Чаевые", value: Format.money(stats.tips, currency))
             Divider().padding(.leading, 16)
-            row(title: "Всего заработано", value: Format.money(stats.total, currency), accent: true)
+            row(title: "Планируемый заработок", value: Format.money(stats.planned, currency), accent: true)
+            Divider().padding(.leading, 16)
+            row(title: "Фактические выплаты", value: stats.paidCount > 0 ? Format.money(stats.paid, currency) : "—")
+            if stats.paidCount > 0 {
+                Divider().padding(.leading, 16)
+                row(title: "Осталось получить", value: Format.money(max(0, stats.planned - stats.paid), currency))
+            }
         }
         .card()
     }

@@ -54,6 +54,8 @@ struct Shift: Identifiable, Codable, Hashable {
     var hours: Double
     var tips: Double
     var updatedAt: Int
+    /// Фактически выплаченная сумма по смене. nil — выплата ещё не отмечена.
+    var paid: Double? = nil
 }
 
 struct Settings: Codable, Equatable {

@@ -1,6 +1,6 @@
 import Foundation
 
-enum ExportPeriodKind: String, CaseIterable, Identifiable {
+enum ExportPeriodKind: String, CaseIterable, Identifiable, Codable {
     case month = "Месяц"
     case day = "День"
     case range = "Период"
@@ -8,7 +8,7 @@ enum ExportPeriodKind: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-struct ExportPeriod: Equatable {
+struct ExportPeriod: Equatable, Codable {
     var kind: ExportPeriodKind
     var month: Date
     var day: String
@@ -39,6 +39,17 @@ struct ExportPeriod: Equatable {
         let calendar = Calendar(identifier: .gregorian)
         var components = calendar.dateComponents([.year, .month], from: date)
         components.day = 1
+        return Format.dayString(calendar.date(from: components) ?? date)
+    }
+
+    static func lastDay(of date: Date) -> String {
+        let calendar = Calendar(identifier: .gregorian)
+        guard let first = calendar.date(from: calendar.dateComponents([.year, .month], from: date)),
+              let range = calendar.range(of: .day, in: .month, for: first) else {
+            return Format.dayString(date)
+        }
+        var components = calendar.dateComponents([.year, .month], from: first)
+        components.day = range.count
         return Format.dayString(calendar.date(from: components) ?? date)
     }
 

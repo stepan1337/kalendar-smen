@@ -84,9 +84,14 @@ struct ExportPeriodPicker: View {
             .font(.caption)
         case .range:
             Button("Этот месяц") {
-                var current = ExportPeriod.currentMonth()
-                current.kind = .range
-                period = current
+                let now = Date()
+                period = ExportPeriod(
+                    kind: .range,
+                    month: now,
+                    day: Format.today(),
+                    start: ExportPeriod.firstDay(of: now),
+                    end: ExportPeriod.lastDay(of: now)
+                )
             }
             .font(.caption)
         }

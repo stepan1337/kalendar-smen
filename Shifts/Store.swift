@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 @MainActor
 final class Store: ObservableObject {
@@ -126,8 +127,13 @@ final class Store: ObservableObject {
         var hours: Double = 0
         var tips: Double = 0
         var pay: Double = 0
+        var paid: Double = 0
+        var paidCount = 0
 
-        var total: Double { Format.round2(pay + tips) }
+        /// Ожидаемая сумма: расчёт по ставке плюс чаевые.
+        var planned: Double { Format.round2(pay + tips) }
+        /// Совместимость со старым кодом: «Всего» — это планируемый заработок.
+        var total: Double { planned }
     }
 
     func stats(monthPrefix: String? = nil) -> Stats {
@@ -165,7 +171,9 @@ final class Store: ObservableObject {
 
     func exportData(for period: ExportPeriod) -> AppData {
         let shifts = data.shifts.filter { period.contains($0.day) }
-        let notes = (data.notes ?? [:]).filter { period.contains($0.key) }
+        let notes = (data.notes ?? [:]).filter {
+            period.contains($0.key) && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         let nextShiftID = (shifts.map(\.id).max() ?? 0) + 1
         let nextTypeID = max(data.nextTypeID, (data.types.map(\.id).max() ?? 0) + 1)
         return AppData(
@@ -187,6 +195,10 @@ final class Store: ObservableObject {
                 result.hours += shift.hours
                 result.tips += shift.tips
                 result.pay += payMode == .day ? data.settings.dayRate : shift.hours * data.settings.rate
+                if let paid = shift.paid {
+                    result.paid += paid
+                    result.paidCount += 1
+                }
             } else if type.kind == .off {
                 result.offs += 1
             }
@@ -194,20 +206,22 @@ final class Store: ObservableObject {
         result.hours = Format.round2(result.hours)
         result.pay = Format.round2(result.pay)
         result.tips = Format.round2(result.tips)
+        result.paid = Format.round2(result.paid)
         return result
     }
 
     // MARK: - Mutations
 
-    func setShift(day: String, typeID: Int, hours: Double, tips: Double) {
+    func setShift(day: String, typeID: Int, hours: Double, tips: Double, paid: Double? = nil) {
         let stamp = Int(Date().timeIntervalSince1970)
         if let index = data.shifts.firstIndex(where: { $0.day == day }) {
             data.shifts[index].typeID = typeID
             data.shifts[index].hours = hours
             data.shifts[index].tips = tips
+            data.shifts[index].paid = paid
             data.shifts[index].updatedAt = stamp
         } else {
-            data.shifts.append(Shift(id: data.nextShiftID, day: day, typeID: typeID, hours: hours, tips: tips, updatedAt: stamp))
+            data.shifts.append(Shift(id: data.nextShiftID, day: day, typeID: typeID, hours: hours, tips: tips, updatedAt: stamp, paid: paid))
             data.nextShiftID += 1
         }
         save()
