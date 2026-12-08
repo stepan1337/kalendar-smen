@@ -1,0 +1,9 @@
+.DS_Store
+build/
+build-device*/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+/*.png
+*.ipa
+Shifts/Seed.json
