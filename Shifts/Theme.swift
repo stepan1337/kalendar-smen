@@ -91,6 +91,40 @@ extension View {
     func card() -> some View {
         modifier(CardBackground())
     }
+
+    /// Кнопка «Готово» над клавиатурой для текстовых полей.
+    func keyboardDoneBar() -> some View {
+        modifier(KeyboardDoneBarModifier())
+    }
+}
+
+private struct KeyboardDoneBarModifier: ViewModifier {
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if visible {
+                    HStack {
+                        Spacer()
+                        Button("Готово") {
+                            hideKeyboard()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                visible = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                visible = false
+            }
+    }
 }
 
 struct SectionTitle: View {

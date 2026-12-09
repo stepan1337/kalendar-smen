@@ -172,6 +172,7 @@ struct TypeEditor: View {
             }
             .onChange(of: name) { _, _ in persist() }
             .onChange(of: color) { _, _ in persist() }
+            .keyboardDoneBar()
             .alert("Не получилось", isPresented: Binding(
                 get: { message != nil },
                 set: { if !$0 { message = nil } }

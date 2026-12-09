@@ -286,6 +286,7 @@ struct AppSettingsView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneBar()
         .sheet(isPresented: $showShare) {
             if let exportURL {
                 ShareSheet(items: [exportURL])

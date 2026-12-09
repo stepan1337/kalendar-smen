@@ -55,6 +55,7 @@ struct StatisticsView: View {
             .padding(.top, 8)
             .padding(.bottom, 12)
         }
+        .keyboardDoneBar()
     }
 
     private var summaryCard: some View {

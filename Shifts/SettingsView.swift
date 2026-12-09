@@ -52,6 +52,7 @@ struct ShiftSettingsView: View {
             loaded = true
         }
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneBar()
         .onChange(of: store.resetVersion) { _, _ in
             loadFields()
         }

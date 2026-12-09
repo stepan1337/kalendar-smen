@@ -4,9 +4,9 @@
 
 ## Скачать
 
-- **[Календарь смен 3.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v3.0.0)** — актуальная версия, unsigned IPA.
-- [Календарь смен 2.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v2.0.0) — предыдущая версия.
-- [Календарь смен 1.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v1.0.0) — первая версия.
+- **[Календарь смен 4.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v4.0.0)** — актуальная версия, unsigned IPA.
+- [Календарь смен 3.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v3.0.0) — предыдущая версия.
+- [Календарь смен 2.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v2.0.0) и [1.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v1.0.0) — ранние версии.
 
 <p align="center">
   <img src="docs/screenshots/calendar.png" width="260" alt="Календарь смен">
@@ -25,6 +25,7 @@
 
 - Месяцы, свои типы дней: **рабочая**, **выходная**, **событие**.
 - Часы и чаевые для каждой смены.
+- У всех полей ввода есть кнопка **«Готово»** над клавиатурой.
 - Заметки на день с переносом строк и прокруткой длинного текста.
 - Изменения применяются по кнопке **«Сохранить»**, рядом есть **«Отменить»**.
 - Удаление смены/выходного/события — с подтверждением.
