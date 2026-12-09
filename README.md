@@ -4,9 +4,9 @@
 
 ## Скачать
 
-- **[Календарь смен 4.1](https://github.com/stepan1337/kalendar-smen/releases/tag/v4.1.0)** — актуальная версия, unsigned IPA.
-- [Календарь смен 4.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v4.0.0) — предыдущая версия.
-- [Календарь смен 3.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v3.0.0), [2.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v2.0.0) и [1.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v1.0.0) — ранние версии.
+- **[Календарь смен 4.2](https://github.com/stepan1337/kalendar-smen/releases/tag/v4.2.0)** — актуальная версия, unsigned IPA.
+- [Календарь смен 4.1](https://github.com/stepan1337/kalendar-smen/releases/tag/v4.1.0) — предыдущая версия.
+- [Календарь смен 4.0](https://github.com/stepan1337/kalendar-smen/releases/tag/v4.0.0) и более ранние — в истории релизов.
 
 <p align="center">
   <img src="docs/screenshots/calendar.png" width="260" alt="Календарь смен">

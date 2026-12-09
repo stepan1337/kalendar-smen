@@ -595,8 +595,8 @@ struct ScheduleView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
