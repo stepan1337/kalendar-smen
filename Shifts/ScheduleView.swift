@@ -548,19 +548,19 @@ struct ScheduleView: View {
 
     private var keyboardBar: some View {
         HStack(spacing: 8) {
+            Spacer(minLength: 4)
+
             if isDirty {
-                Button("Готово") { hideKeyboard() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-
-                Spacer(minLength: 4)
-
-                Button("Отменить") {
+                Button {
                     hideKeyboard()
                     loadDraft()
+                } label: {
+                    Text("Отменить")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.large)
+                .controlSize(.regular)
 
                 if isDeleting, let shift = store.shift(on: selectedDay), let type = store.type(for: shift.typeID) {
                     Button {
@@ -569,31 +569,37 @@ struct ScheduleView: View {
                     } label: {
                         Text(deleteTitle(for: type))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                            .minimumScaleFactor(0.65)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
-                    .controlSize(.large)
+                    .controlSize(.regular)
                 } else {
                     Button {
                         hideKeyboard()
                         requestSave()
                     } label: {
                         Text("Сохранить")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .controlSize(.regular)
                 }
-            } else {
-                Spacer()
-                Button("Готово") { hideKeyboard() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                Spacer()
             }
+
+            Button {
+                hideKeyboard()
+            } label: {
+                Text("Готово")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(.regularMaterial)
     }
 
